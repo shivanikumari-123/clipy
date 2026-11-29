@@ -1,24 +1,42 @@
 # @clipy/transcribe
 
-`@clipy/transcribe` is a package that converts audio from a recording into text. It works with both audio and video files.
+**Turn audio and video recordings into timestamped text with local or cloud-based speech transcription.**
 
-It also adds timestamps to the text so you can see when each part was spoken.
+`@clipy/transcribe` is a package for converting speech from audio and video recordings into text. It provides multiple transcription options, including local speech models and online transcription services.
 
-You can use a local speech model on your computer or connect to an online transcription service using your own API key.
+You can choose to process audio locally on your computer or send it to an online provider using your own API key.
+
+## Table of Contents
+
+- [Features](#features)
+- [Supported Transcription Options](#supported-transcription-options)
+- [Audio Privacy](#audio-privacy)
+- [Local Speech Models](#local-speech-models)
+- [Downloading and Checking Models](#downloading-and-checking-models)
+- [Getting Started](#getting-started)
+- [Using Local Transcription](#using-local-transcription)
+- [Transcription Options](#transcription-options)
+- [Understanding the Result](#understanding-the-result)
+- [Understanding Transcript Gaps](#understanding-transcript-gaps)
+- [Other Exports](#other-exports)
+- [Error Classes](#error-classes)
+- [Requirements](#requirements)
+- [FFmpeg Setup](#ffmpeg-setup)
+- [Development](#development)
 
 ## Features
 
-- **Local transcription:** Convert speech into text on your computer. Your audio stays on your device.
-- **Online transcription:** Use services like Deepgram, AssemblyAI, Gemini, and others.
-- **Timestamp support:** Each part of the transcript has a start time and an end time.
-- **Speaker detection:** Get speaker labels when using supported services.
-- **Audio track selection:** Choose one audio track or mix all tracks together.
-- **Progress updates:** Check how much of the transcription is complete.
-- **Cancel support:** Stop transcription when needed.
+- **Local transcription:** Process speech on your computer without sending audio to an online transcription provider.
+- **Online transcription:** Connect to services such as Deepgram, AssemblyAI, Gemini, and others.
+- **Timestamp support:** Get start and end times for each transcript segment.
+- **Speaker detection:** Get speaker labels from supported providers.
+- **Audio track selection:** Select an individual audio track or mix all tracks together.
+- **Progress updates:** Track transcription progress.
+- **Cancellation support:** Stop an ongoing transcription when needed.
 
-## Supported transcription options
+## Supported Transcription Options
 
-The package supports the following options:
+Choose a transcription provider using the `kind` property in the configuration.
 
 | Option | Description |
 |---|---|
@@ -31,11 +49,11 @@ The package supports the following options:
 | `gemini` | Uses Gemini. |
 | `revai` | Uses Rev AI. |
 
-Online services need your own API key. When you use them, the audio is sent to the selected service.
+Online providers require your own API key. When an online provider is selected, audio is sent to that provider for processing.
 
-## Audio privacy
+## Audio Privacy
 
-The package handles audio differently depending on the selected transcription option.
+Audio processing depends on the transcription option you select.
 
 | Transcription option | Where audio is processed |
 |---|---|
@@ -48,60 +66,68 @@ The package handles audio differently depending on the selected transcription op
 | `gemini` | Audio is sent to Gemini. |
 | `revai` | Audio is sent to Rev AI. |
 
-Online transcription requires your own API key. The package does not log API keys, response bodies, or transcript text.
+**Privacy note:** Local transcription keeps audio processing on your device. Online transcription sends audio to the selected service. You must provide your own API key for online providers.
 
-## Local speech models
+The package does not log API keys, response bodies, or transcript text.
 
-Clipy provides two models for local transcription:
+## Local Speech Models
 
-| Model | Description | Download size |
+The package provides two models for local transcription.
+
+| Model | Description | Approximate download size |
 |---|---|---:|
-| `english-fast` | Parakeet model for English speech. | About 104 MB |
-| `multilingual` | Whisper model for multiple languages. | About 161 MB |
+| `english-fast` | Parakeet model for English speech. | 104 MB |
+| `multilingual` | Whisper model for multiple languages. | 161 MB |
 
-The models are not downloaded automatically. The application or CLI should ask the user before downloading a model.
+Models are **not downloaded automatically**. The application or CLI should ask the user for permission before downloading a model.
 
-## Downloading and checking local models
+## Downloading and Checking Models
 
-You can download a model using `downloadModel()`. The application or CLI should ask the user for permission before downloading it.
+Use `modelStatus()` to check whether a model is installed and `downloadModel()` to download it when needed.
 
 ```ts
 import { downloadModel, modelStatus } from "@clipy/transcribe";
 
 // Check whether the English model is installed.
 const englishStatus = modelStatus("english-fast");
+
 console.log(englishStatus.installed);
 console.log(englishStatus.dir);
 
-// Download the English model if needed.
+// Download the model if it is not installed.
 if (!englishStatus.installed) {
   await downloadModel("english-fast");
 }
 
-// Check the multilingual model.
+// Check whether the multilingual model is installed.
 const multilingualStatus = modelStatus("multilingual");
+
 console.log(multilingualStatus.installed);
 
-// Download the multilingual model if needed.
+// Download it if needed.
 if (!multilingualStatus.installed) {
   await downloadModel("multilingual");
 }
 ```
 
-`modelStatus()` returns:
+### Model management functions
 
-- `installed`: Whether the model is installed and its required files are present.
-- `dir`: The folder where the model is stored.
+- `modelStatus()` returns:
+  - `installed`: Whether the model is installed and its required files are present.
+  - `dir`: The folder where the model is stored.
+- `downloadModel()` downloads the selected model and returns its folder after a successful download.
 
-`downloadModel()` returns the model folder after a successful download. It also supports progress updates and cancellation.
+Model downloads also support progress updates and cancellation.
 
-The package verifies downloaded files using SHA-256 checksums.
+**Download verification:** Downloaded model files are checked using SHA-256 checksums.
 
-## Getting started
+## Getting Started
 
-You can use the `transcribe()` function to process a recording.
+Import `transcribe()` to process a recording.
 
-Here is a simple example:
+### Skip transcription
+
+Use `kind: "none"` when you do not want to perform transcription.
 
 ```ts
 import { transcribe } from "@clipy/transcribe";
@@ -114,9 +140,9 @@ const result = await transcribe(
 console.log(result);
 ```
 
-This example skips transcription.
+### Transcribe using an online provider
 
-To use Deepgram, provide your API key:
+For example, you can use Deepgram by providing your API key.
 
 ```ts
 import { transcribe } from "@clipy/transcribe";
@@ -132,17 +158,21 @@ const result = await transcribe(
 console.log(result.segments);
 ```
 
-## Using local transcription
+Remember that online transcription sends audio to the selected provider.
 
-You can also transcribe audio without sending it to an online service.
+## Using Local Transcription
 
-First, download a model:
+You can also transcribe recordings without sending audio to an online service.
+
+First, download the required model. Then select it using `kind: "local"`.
 
 ```ts
 import { downloadModel, transcribe } from "@clipy/transcribe";
 
+// Download the English model.
 await downloadModel("english-fast");
 
+// Transcribe the recording locally.
 const result = await transcribe(
   "recording.mp4",
   {
@@ -154,31 +184,31 @@ const result = await transcribe(
 console.log(result.segments);
 ```
 
-The model must be downloaded before you use it.
+The selected model must be downloaded before local transcription can be used.
 
-Model files are checked using SHA-256 checksums to make sure they are correct.
+Downloaded model files are verified using SHA-256 checksums.
 
-## Transcription options
+## Transcription Options
 
-You can pass extra options to control how transcription works.
+You can pass additional options to control how transcription works.
 
 | Option | Description |
 |---|---|
 | `signal` | Stops transcription when needed. |
 | `modelDir` | Sets the folder where models are stored. |
-| `onProgress` | Shows updates during transcription. |
+| `onProgress` | Receives transcription progress updates. |
 | `audioTrack` | Selects an audio track or uses `"mix"` for all tracks. |
 | `threads` | Sets the number of CPU threads used by the local model. |
 | `speechEngine` | Sets the path to the local speech engine. |
 | `diarize` | Requests speaker labels from supported services. |
 
-Speaker labels are currently supported only by Deepgram and AssemblyAI.
+**Speaker detection:** Speaker labels are currently supported only by Deepgram and AssemblyAI.
 
-## Understanding the result
+## Understanding the Result
 
-After transcription, the function returns a result with transcript segments, the engine used, the language (if available), and any gaps.
+The `transcribe()` function returns a result containing transcript segments, the engine used, the language (when available), and any gaps.
 
-Each transcript segment contains:
+Each transcript segment has the following structure:
 
 ```ts
 interface TranscriptSegment {
@@ -189,32 +219,36 @@ interface TranscriptSegment {
 }
 ```
 
-- `startMs`: When the speech starts.
-- `endMs`: When the speech ends.
-- `text`: The spoken words.
-- `speaker`: The speaker's label, if available.
+| Property | Description |
+|---|---|
+| `startMs` | Time when the speech starts. |
+| `endMs` | Time when the speech ends. |
+| `text` | The transcribed spoken words. |
+| `speaker` | Speaker label, when available. |
 
-The time values are in milliseconds.
+**Note:** Timestamps are measured in milliseconds.
 
-### Understanding gaps
+## Understanding Transcript Gaps
 
-The package also returns `gaps`. A gap represents a part of the recording where no transcript is available.
+A gap represents a part of the recording where no transcript is available.
 
 Each gap contains:
 
-- `startMs`: The starting time of the gap in milliseconds.
-- `endMs`: The ending time of the gap in milliseconds.
+- `startMs`: Starting time of the gap in milliseconds.
+- `endMs`: Ending time of the gap in milliseconds.
 - `reason`: Explains why that part has no transcript.
 
-For example, gaps can appear when:
+Gaps can occur in situations such as:
 
-- Transcription is turned off using `kind: "none"`.
+- Transcription is disabled using `kind: "none"`.
 - The recording does not contain an audio track.
 - A transcription provider reports parts of the recording without transcript segments.
 
-## Other exported functions and types
+## Other Exports
 
-The package also provides the following functions and types:
+The package also provides additional functions and types.
+
+### Functions and constants
 
 | Name | Description |
 |---|---|
@@ -222,8 +256,13 @@ The package also provides the following functions and types:
 | `defaultModelDir()` | Returns the default folder used to store local models. |
 | `LOCAL_MODELS` | Provides information about the available local models. |
 | `resolveThreads()` | Checks and resolves the number of CPU threads for local transcription. |
+
+### Types
+
+| Name | Description |
+|---|---|
 | `AudioTrack` | Type for selecting an audio track. |
-| `LocalModelId` | Type for the available local model names. |
+| `LocalModelId` | Type for available local model names. |
 | `TranscribeOptions` | Type for additional transcription options. |
 | `TranscribeProgress` | Type for transcription progress updates. |
 | `TranscribeResult` | Type for the complete transcription result. |
@@ -233,9 +272,9 @@ The package also provides the following functions and types:
 | `LocalModel` | Type describing a local speech model. |
 | `ModelFile` | Type describing a file belonging to a local model. |
 
-### Error classes
+## Error Classes
 
-The package also exports these errors:
+The package exports the following error classes:
 
 | Error | Description |
 |---|---|
@@ -248,28 +287,29 @@ The package also exports these errors:
 
 ## Requirements
 
-- Node.js version 20.19 or newer.
-- `sherpa-onnx-node` is an optional dependency used for local transcription.
+- **Node.js:** Version 20.19 or newer.
+- **Local transcription:** `sherpa-onnx-node` is an optional dependency used for local transcription.
+- **FFmpeg:** Required to extract audio from recordings.
 
-## FFmpeg requirement
+## FFmpeg Setup
 
-This package requires FFmpeg to extract audio from recordings.
+This package requires FFmpeg to extract audio from audio and video recordings.
 
-Install FFmpeg and make sure it is available in your system PATH.
+1. Install FFmpeg on your system.
+2. Make sure FFmpeg is available in your system `PATH`.
+3. If FFmpeg is installed in a different location, set the `CLIPY_FFMPEG` environment variable to its full path.
 
-If FFmpeg is installed in a different location, set the `CLIPY_FFMPEG` environment variable to its full path.
-
-For example:
+Example:
 
 ```bash
 CLIPY_FFMPEG=/path/to/ffmpeg
 ```
 
-On Windows, use the full path to `ffmpeg.exe`.
+On Windows, provide the full path to `ffmpeg.exe`.
 
 ## Development
 
-If you want to work on this package, run these commands from its folder:
+To work on this package, run the following commands from its folder:
 
 ```bash
 pnpm build
@@ -282,3 +322,8 @@ These commands:
 - Build the package.
 - Check the TypeScript code.
 - Run the tests.
+
+---
+
+**Package:** `@clipy/transcribe`  
+**Purpose:** Audio and video transcription with local and online processing options.
