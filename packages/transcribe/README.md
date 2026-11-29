@@ -33,6 +33,23 @@ The package supports the following options:
 
 Online services need your own API key. When you use them, the audio is sent to the selected service.
 
+## Audio privacy
+
+The package handles audio differently depending on the selected transcription option.
+
+| Transcription option | Where audio is processed |
+|---|---|
+| `none` | No transcription is performed. |
+| `local` | Audio is processed on your computer. |
+| `openai-compatible` | Audio is sent to the selected API provider. |
+| `deepgram` | Audio is sent to Deepgram. |
+| `assemblyai` | Audio is sent to AssemblyAI. |
+| `elevenlabs` | Audio is sent to ElevenLabs. |
+| `gemini` | Audio is sent to Gemini. |
+| `revai` | Audio is sent to Rev AI. |
+
+Online transcription requires your own API key. The package does not log API keys, response bodies, or transcript text.
+
 ## Local speech models
 
 Clipy provides two models for local transcription:
@@ -42,7 +59,43 @@ Clipy provides two models for local transcription:
 | `english-fast` | Parakeet model for English speech. | About 104 MB |
 | `multilingual` | Whisper model for multiple languages. | About 161 MB |
 
-The models are not downloaded automatically. The application or CLI asks the user before downloading a model.
+The models are not downloaded automatically. The application or CLI should ask the user before downloading a model.
+
+## Downloading and checking local models
+
+You can download a model using `downloadModel()`. The application or CLI should ask the user for permission before downloading it.
+
+```ts
+import { downloadModel, modelStatus } from "@clipy/transcribe";
+
+// Check whether the English model is installed.
+const englishStatus = modelStatus("english-fast");
+console.log(englishStatus.installed);
+console.log(englishStatus.dir);
+
+// Download the English model if needed.
+if (!englishStatus.installed) {
+  await downloadModel("english-fast");
+}
+
+// Check the multilingual model.
+const multilingualStatus = modelStatus("multilingual");
+console.log(multilingualStatus.installed);
+
+// Download the multilingual model if needed.
+if (!multilingualStatus.installed) {
+  await downloadModel("multilingual");
+}
+```
+
+`modelStatus()` returns:
+
+- `installed`: Whether the model is installed and its required files are present.
+- `dir`: The folder where the model is stored.
+
+`downloadModel()` returns the model folder after a successful download. It also supports progress updates and cancellation.
+
+The package verifies downloaded files using SHA-256 checksums.
 
 ## Getting started
 
@@ -86,14 +139,10 @@ You can also transcribe audio without sending it to an online service.
 First, download a model:
 
 ```ts
-import { downloadModel } from "@clipy/transcribe";
+import { downloadModel, transcribe } from "@clipy/transcribe";
 
 await downloadModel("english-fast");
-```
 
-Then use that model:
-
-```ts
 const result = await transcribe(
   "recording.mp4",
   {
@@ -101,6 +150,8 @@ const result = await transcribe(
     model: "english-fast",
   }
 );
+
+console.log(result.segments);
 ```
 
 The model must be downloaded before you use it.
@@ -145,12 +196,76 @@ interface TranscriptSegment {
 
 The time values are in milliseconds.
 
-The package also returns gaps. A gap tells you which part of the recording has no transcript and why.
+### Understanding gaps
+
+The package also returns `gaps`. A gap represents a part of the recording where no transcript is available.
+
+Each gap contains:
+
+- `startMs`: The starting time of the gap in milliseconds.
+- `endMs`: The ending time of the gap in milliseconds.
+- `reason`: Explains why that part has no transcript.
+
+For example, gaps can appear when:
+
+- Transcription is turned off using `kind: "none"`.
+- The recording does not contain an audio track.
+- A transcription provider reports parts of the recording without transcript segments.
+
+## Other exported functions and types
+
+The package also provides the following functions and types:
+
+| Name | Description |
+|---|---|
+| `extractAudio()` | Extracts audio from a recording into a WAV file. |
+| `defaultModelDir()` | Returns the default folder used to store local models. |
+| `LOCAL_MODELS` | Provides information about the available local models. |
+| `resolveThreads()` | Checks and resolves the number of CPU threads for local transcription. |
+| `AudioTrack` | Type for selecting an audio track. |
+| `LocalModelId` | Type for the available local model names. |
+| `TranscribeOptions` | Type for additional transcription options. |
+| `TranscribeProgress` | Type for transcription progress updates. |
+| `TranscribeResult` | Type for the complete transcription result. |
+| `TranscriptGap` | Type for gaps in the transcript. |
+| `TranscriptionConfig` | Type for selecting the transcription provider. |
+| `TranscriptSegment` | Type for an individual transcript segment. |
+| `LocalModel` | Type describing a local speech model. |
+| `ModelFile` | Type describing a file belonging to a local model. |
+
+### Error classes
+
+The package also exports these errors:
+
+| Error | Description |
+|---|---|
+| `NoAudioTrackError` | The recording does not contain the selected audio track. |
+| `ModelNotInstalledError` | The required local model is not installed. |
+| `ProviderError` | An error occurred while using a transcription provider. |
+| `ChecksumError` | A downloaded model file failed its checksum verification. |
+| `DownloadTooLargeError` | A model download exceeded its expected size. |
+| `ModelWriteError` | A model file could not be saved to disk. |
 
 ## Requirements
 
 - Node.js version 20.19 or newer.
 - `sherpa-onnx-node` is an optional dependency used for local transcription.
+
+## FFmpeg requirement
+
+This package requires FFmpeg to extract audio from recordings.
+
+Install FFmpeg and make sure it is available in your system PATH.
+
+If FFmpeg is installed in a different location, set the `CLIPY_FFMPEG` environment variable to its full path.
+
+For example:
+
+```bash
+CLIPY_FFMPEG=/path/to/ffmpeg
+```
+
+On Windows, use the full path to `ffmpeg.exe`.
 
 ## Development
 
